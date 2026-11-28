@@ -1,4 +1,4 @@
--- ====================================================
+amar-- ====================================================
 -- Projeto de Banco de Dados: Curadoria e Restauração de Filmes Analógicos
 -- Tema: Arquivologia Cinematográfica
 -- ====================================================
@@ -98,32 +98,9 @@ CREATE TABLE RestauradorEquipamento (
 );
 
 -- ====================================================
--- 2️⃣ Triggers e funções auxiliares
+-- 2️⃣ Inserções de dados (≥ 8 linhas por tabela)
 -- ====================================================
 
--- Função que verifica a duração da intervenção (não pode exceder 30 dias)
-CREATE OR REPLACE FUNCTION fn_verifica_duracao_intervencao()
-RETURNS TRIGGER AS $$
-BEGIN
-    IF NEW.data_fim IS NOT NULL THEN
-        IF (NEW.data_fim - NEW.data_inicio) > 30 THEN
-            RAISE EXCEPTION 'Intervenção excede 30 dias – operação bloqueada';
-        END IF;
-    END IF;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
--- Trigger associado à tabela IntervencaoRestauracao
-CREATE TRIGGER trg_intervencao_duracao
-BEFORE INSERT OR UPDATE ON IntervencaoRestauracao
-FOR EACH ROW EXECUTE FUNCTION fn_verifica_duracao_intervencao();
-
--- ====================================================
--- 3️⃣ Inserções de dados (≥ 8 linhas por tabela)
--- ====================================================
-
--- Filmes
 -- Filmes (o filme 4 é sequência do filme 3; o filme 9 ainda não tem cópia física)
 INSERT INTO Filme (titulo_original, titulo_distribuicao, ano_producao, pais_origem, duracao_minutos, formato_original, sinopse, id_filme_sequencia) VALUES
 ('O Estranho Mundo de Mr. W', 'Mr. W Original', 1975, 'Brasil', 90, '35mm', 'Documentário sobre um colecionador cearense que passou a vida registrando em película o cotidiano de uma vila de pescadores.', NULL),
@@ -156,7 +133,8 @@ INSERT INTO CopiaFisica (id_filme, id_sala_atual, numero_registro_tombo, numero_
 (5,5,'T-005','R-005','16mm','Regular',210.00,'2010-09-05'),
 (6,6,'T-006','R-006','35mm','Bom',320.10,'2012-04-18'),
 (7,7,'T-007','R-007','35mm','Bom',275.30,'2014-01-23'),
-(8,8,'T-008','R-008','35mm','Regular',260.00,'2016-06-30');
+(8,8,'T-008','R-008','35mm','Regular',260.00,'2016-06-30'),
+(1,1,'T-009','R-009','35mm','Regular',150.00,'2019-03-14'); -- 2º rolo do filme 1, ainda sem intervenção
 
 -- Latas de armazenamento (entidade fraca)
 INSERT INTO LataArmazenamento (id_copia, codigo_etiqueta, material_lata, possui_respiro) VALUES
@@ -167,7 +145,7 @@ INSERT INTO LataArmazenamento (id_copia, codigo_etiqueta, material_lata, possui_
 (5,'L-005','Alumínio',FALSE),
 (6,'L-006','Aço',TRUE),
 (7,'L-007','Alumínio',TRUE),
-(8,'L-008','Aço',FALSE);
+(8,'L-008','Aço',FALSE),
 (1,'L-009','Alumínio',TRUE),
 (1,'L-010','Alumínio',TRUE),
 (3,'L-011','Alumínio',TRUE),
@@ -210,7 +188,7 @@ INSERT INTO IntervencaoRestauracao (id_copia, id_restaurador, id_equipamento, da
 (8,8,6,'2026-08-20','2026-08-23','Reparo físico','Fita de emenda de acetato','Rasgo maior restaurado');
 
 -- ====================================================
--- 4️⃣ 12 itens de consulta (com comentários)
+-- 3️⃣ 12 itens de consulta (com comentários)
 -- ====================================================
 
 -- Item 1 (Filtro por intervalo de datas)
@@ -219,7 +197,7 @@ SELECT id_intervencao, data_inicio, data_fim
 FROM IntervencaoRestauracao
 WHERE data_inicio BETWEEN '2026-03-01' AND '2026-06-30'
 ORDER BY id_intervencao;
--- Resultado esperado: 3,4,5,6
+-- Resultado esperado: intervenções 3, 4, 5 e 6
 
 -- Item 2 (Filtro de texto com LIKE)
 -- Pergunta: Quais filmes têm "CineLab" no título de distribuição?
@@ -227,11 +205,11 @@ SELECT id_filme, titulo_original, titulo_distribuicao
 FROM Filme
 WHERE titulo_distribuicao LIKE '%CineLab%'
 ORDER BY id_filme;
--- Resultado esperado: 3,4
+-- Resultado esperado: 3 (CineLab 1) e 4 (CineLab 2)
 
 -- Item 3 (UNION e INTERSECT)
--- Pergunta: Liste os IDs de filmes que têm cópias armazenadas em salas com capacidade > 45 (UNION) e aqueles que são sequências de outro filme (INTERSECT).
--- 3a - UNION:
+-- 3a - UNION
+-- Pergunta: Quais filmes têm cópia guardada em sala com capacidade acima de 45 latas OU são sequência de outro filme?
 SELECT c.id_filme
 FROM CopiaFisica c
 JOIN SalaClimatizada s ON c.id_sala_atual = s.id_sala
@@ -239,8 +217,10 @@ WHERE s.capacidade_maxima_latas > 45
 UNION
 SELECT id_filme FROM Filme WHERE id_filme_sequencia IS NOT NULL
 ORDER BY id_filme;
+-- Resultado esperado: filmes 1, 3, 4 e 5
 
---3b - INTERSECT:
+-- 3b - INTERSECT
+-- Pergunta: Quais filmes têm cópia guardada em sala com capacidade acima de 45 latas E também têm cópia em estado Regular ou Ruim?
 SELECT c.id_filme
 FROM CopiaFisica c
 JOIN SalaClimatizada s ON c.id_sala_atual = s.id_sala
@@ -248,17 +228,20 @@ WHERE s.capacidade_maxima_latas > 45
 INTERSECT
 SELECT id_filme FROM CopiaFisica WHERE estado_conservacao IN ('Regular','Ruim')
 ORDER BY id_filme;
--- Resultado esperado: (dependendo dos dados, provável retorno 4)
+-- Resultado esperado: filmes 1, 3 e 5
 
 -- Item 4 (Função agregada)
 -- Pergunta: Qual a média de duração (em minutos) dos filmes?
 SELECT ROUND(AVG(duracao_minutos), 2) AS media_duracao FROM Filme;
+-- Resultado esperado: 97.22
+
 -- Item 5 (GROUP BY)
 -- Pergunta: Quantas cópias físicas existem por filme?
 SELECT f.id_filme, f.titulo_original, COUNT(c.id_copia) AS total_copias
 FROM Filme f LEFT JOIN CopiaFisica c ON f.id_filme = c.id_filme
-GROUP BY f.id_filme, f.titulo_original;
--- Resultado esperado: 1 para cada filme (8 linhas)
+GROUP BY f.id_filme, f.titulo_original
+ORDER BY f.id_filme;
+-- Resultado esperado: 9 linhas; filme 1 com 2 cópias, filmes 2 a 8 com 1 cópia, filme 9 (Fragmentos de Fortaleza) com 0
 
 -- Item 6 (HAVING)
 -- Pergunta: Quais salas armazenam mais de 1 lata?
@@ -268,18 +251,18 @@ JOIN LataArmazenamento l ON c.id_copia = l.id_copia
 GROUP BY s.id_sala, s.codigo_sala
 HAVING COUNT(l.id_lata) > 1
 ORDER BY s.id_sala;
--- Resultado esperado: (possível) SC-01, SC-03, etc.
+-- Resultado esperado: SC-01 com 4 latas e SC-03 com 2 latas
 
--- Item 7 (Subconsulta IN)
+-- Item 7 (Subconsulta com NOT IN)
 -- Pergunta: Quais cópias nunca tiveram intervenção de restauração?
 SELECT id_copia, numero_registro_tombo
 FROM CopiaFisica
 WHERE id_copia NOT IN (SELECT id_copia FROM IntervencaoRestauracao)
 ORDER BY id_copia;
--- Resultado esperado: (nenhuma, pois todas têm intervenções)
+-- Resultado esperado: cópia 9 (T-009)
 
--- Item 8 (Subconsulta correlacionada EXISTS)
--- Pergunta: Quais cópias têm tempo de restauração (diferença entre data_fim e data_inicio) maior que a média de todas as intervenções?
+-- Item 8 (Subconsulta correlacionada com EXISTS)
+-- Pergunta: Quais cópias tiveram alguma intervenção mais longa (data_fim - data_inicio) que a média de todas as intervenções concluídas?
 SELECT c.id_copia, c.numero_registro_tombo
 FROM CopiaFisica c
 WHERE EXISTS (
@@ -292,10 +275,10 @@ WHERE EXISTS (
           WHERE i2.data_fim IS NOT NULL)
 )
 ORDER BY c.id_copia;
--- Resultado esperado: (dependendo dos dados, pode retornar algumas cópias)
+-- Resultado esperado: cópias 1 (T-001, 5 dias) e 3 (T-003, 8 dias); a média é 4,5 dias
 
--- Item 9 (INNER JOIN com três tabelas)
--- Pergunta: Para cada intervenção, mostre o filme, o restaurador e o equipamento usado.
+-- Item 9 (INNER JOIN com três ou mais tabelas)
+-- Pergunta: Para cada intervenção, qual o filme, quem restaurou e qual equipamento foi usado?
 SELECT f.titulo_original, r.nome_completo, e.nome_equipamento, i.data_inicio
 FROM IntervencaoRestauracao i
 JOIN CopiaFisica c ON i.id_copia = c.id_copia
@@ -303,38 +286,58 @@ JOIN Filme f ON c.id_filme = f.id_filme
 JOIN Restaurador r ON i.id_restaurador = r.id_restaurador
 JOIN EquipamentoLaboratorio e ON i.id_equipamento = e.id_equipamento
 ORDER BY i.data_inicio;
--- Resultado esperado: 8 linhas com informações completas
+-- Resultado esperado: 8 linhas:
+--   O Estranho Mundo de Mr. W | Ana Silva      | Máquina de Limpeza Ultrassônica
+--   A Luz da Aurora           | Bruno Costa    | Prensa de Emendas
+--   CineLab 1                 | Clara Mendes   | Scanner 35mm 4K
+--   CineLab 2                 | David Nogueira | Scanner 35mm 4K
+--   Rolos Perdidos            | Elisa Ramos    | Mesa de Montagem
+--   Sombras da Tela           | Fábio Duarte   | Balança de Precisão
+--   Eco da Película           | Gisele Pires   | Mesa Enroladeira
+--   Vozes do Passado          | Hugo Lopes     | Prensa de Emendas
 
 -- Item 10 (LEFT JOIN mostrando quem "não tem")
--- Pergunta: Quais filmes ainda não têm cópias associadas?
+-- Pergunta: Quais filmes ainda não têm cópia física no acervo?
 SELECT f.id_filme, f.titulo_original
 FROM Filme f LEFT JOIN CopiaFisica c ON f.id_filme = c.id_filme
 WHERE c.id_copia IS NULL;
--- Resultado esperado: (nenhum, pois todos têm ao menos uma cópia)
+-- Resultado esperado: filme 9 (Fragmentos de Fortaleza)
 
 -- Item 11 (VIEW + consulta)
--- Criação da view que mostra cópias com seu estado de conservação e a sala onde estão armazenadas
+-- View: cópias com estado de conservação e a sala onde estão armazenadas
 CREATE VIEW vw_copia_status AS
 SELECT c.id_copia, f.titulo_original, c.estado_conservacao, s.codigo_sala, s.temperatura_alvo_celsius
 FROM CopiaFisica c
 JOIN Filme f ON c.id_filme = f.id_filme
 JOIN SalaClimatizada s ON c.id_sala_atual = s.id_sala;
 
+-- Pergunta: Quais cópias estão em salas com temperatura alvo acima de 20 °C?
 SELECT * FROM vw_copia_status
 WHERE temperatura_alvo_celsius > 20
 ORDER BY id_copia;
+-- Resultado esperado: cópias 2 (SC-02), 4 (SC-04), 5 (SC-05) e 8 (SC-08)
 
--- Consulta usando a view: listar cópias em salas com temperatura acima de 20°C
-SELECT * FROM vw_copia_status WHERE temperatura_alvo_celsius > 20;
--- Resultado esperado: linhas correspondentes às salas SC-02, SC-04, SC-05, SC-08
+-- Item 12 (Trigger)
+-- Regra: uma intervenção de restauração não pode durar mais de 30 dias.
+CREATE OR REPLACE FUNCTION fn_verifica_duracao_intervencao()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.data_fim IS NOT NULL AND (NEW.data_fim - NEW.data_inicio) > 30 THEN
+        RAISE EXCEPTION 'Intervenção excede 30 dias – operação bloqueada';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
--- Item 12 (Trigger já criada acima)
--- Pergunta: O trigger impede a inserção de uma intervenção que dure mais de 30 dias.
--- Teste (comentado para não gerar erro ao executar o script):
+CREATE TRIGGER trg_intervencao_duracao
+BEFORE INSERT OR UPDATE ON IntervencaoRestauracao
+FOR EACH ROW EXECUTE FUNCTION fn_verifica_duracao_intervencao();
+
+-- Teste que o trigger barra (comentado para o script rodar sem erro; 44 dias):
 -- INSERT INTO IntervencaoRestauracao (id_copia, id_restaurador, id_equipamento, data_inicio, data_fim, tipo_procedimento)
 -- VALUES (1,1,2,'2026-09-01','2026-10-15','Teste longo');
--- Resultado esperado: erro "Intervenção excede 30 dias – operação bloqueada"
+-- Resultado esperado: ERRO "Intervenção excede 30 dias – operação bloqueada"
 
 -- ====================================================
--- FIM DO SCRIPT
+-- FIM DO SCRIPT                                                                                        
 -- ====================================================
