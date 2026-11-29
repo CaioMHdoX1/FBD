@@ -12,8 +12,8 @@ O esquema conta com **8 tabelas** (7 entidades e 1 tabela associativa):
 
 - **`Filme`**: catálogo de obras do acervo, com autorrelacionamento (`id_filme_sequencia`) para filmes que são sequência de outro.
 - **`SalaClimatizada`**: ambientes de guarda com faixas controladas de temperatura (15 °C a 25 °C), umidade relativa (30% a 60%) e capacidade máxima de latas.
-- **`CopiaFisica`**: entidade fraca dependente de `Filme`, identificada pela chave parcial `(id_filme, numero_rolo)`, registrando suporte (`Acetato` ou `Poliéster`), estado de conservação e metragem.
-- **`LataArmazenamento`**: entidade fraca dependente de `CopiaFisica`, identificada pela chave parcial `(id_copia, codigo_etiqueta)`.
+- **`CopiaFisica`**: entidade forte, identificada por `id_copia` (número de tombo único). Cada cópia pertence a um filme (`id_filme`), fica em uma sala (`id_sala_atual`) e tem número de rolo único dentro do filme `(id_filme, numero_rolo)`, suporte, estado de conservação e metragem.
+- **`LataArmazenamento`**: **entidade fraca** dependente de `CopiaFisica`, sem chave própria. PK composta `(id_copia, codigo_etiqueta)`, onde `codigo_etiqueta` é a chave parcial.
 - **`Restaurador`**: especialistas do laboratório e seus registros profissionais.
 - **`EquipamentoLaboratorio`**: maquinário técnico e status operacional (`Operacional` ou `Manutenção`).
 - **`RestauradorEquipamento`**: relacionamento N:N com atributo (`uso_diario_horas`) indicando a carga horária diária de operação por restaurador.
@@ -21,7 +21,7 @@ O esquema conta com **8 tabelas** (7 entidades e 1 tabela associativa):
 
 ### Integridade e Regras de Negócio
 
-- **Restrições declarativas (`CHECK` e `UNIQUE`)**: validação de ano de produção (`>= 1890`), temperatura, umidade, metragem positiva, estados de conservação, status operacional, datas consistentes (`data_fim >= data_inicio`) e unicidade para chaves parciais, números de tombo, série e registros profissionais.
+- **Restrições declarativas (`CHECK` e `UNIQUE`)**: validação de ano de produção (`>= 1890`), temperatura, umidade, metragem positiva, estados de conservação, status operacional, datas consistentes (`data_fim >= data_inicio`) e unicidade para número de tombo, `(id_filme, numero_rolo)`, código de sala, número de série e registros profissionais.
 - **Trigger (`trg_intervencao_duracao`)**: aciona a função `fn_verifica_duracao_intervencao()` antes de `INSERT` ou `UPDATE` em `IntervencaoRestauracao` para bloquear qualquer intervenção que ultrapasse 30 dias (`data_fim - data_inicio > 30`).
 
 ---
@@ -38,3 +38,4 @@ O esquema conta com **8 tabelas** (7 entidades e 1 tabela associativa):
    ```bash
    createdb -U <usuario> curadoria_filmes
    psql -U <usuario> -d curadoria_filmes -f curadoria_filmes.sql
+```

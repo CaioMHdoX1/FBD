@@ -37,7 +37,21 @@ Também: removido cabeçalho `-- Filmes` duplicado e renumeradas as seções.
 11. Cópias 2, 4, 5, 8
 12. Teste de 44 dias é barrado com o erro do trigger
 
-## Pendências de modelagem (a analisar pela equipe — não aplicadas)
+## Correções de modelagem (29/11/2026)
 
-- **Entidade fraca**: `CopiaFisica` e `LataArmazenamento` estão comentadas como fracas, mas têm PK própria (`SERIAL`). Opções: tornar `LataArmazenamento` fraca de verdade (PK `(id_copia, codigo_etiqueta)`, sem `id_lata`) ou adicionar um atributo multivalorado (ex.: telefones do restaurador). Deve bater com DER e esquema do PDF.
-- Comentários `[NOVO CHECK]` / `[NOVO UNIQUE]` / `[NOVA CHAVE PARCIAL]` parecem resto de versões; considerar limpar.
+| # | Problema | Correção |
+|---|---|---|
+| 1 | **Linha 1 do `.sql` começava com `amar`** (lixo de digitação): o script quebrava no primeiro `CREATE TABLE`. | Removido. |
+| 2 | **Entidade fraca contraditória**: `CopiaFisica` e `LataArmazenamento` eram desenhadas como fracas, mas tinham PK própria. | `CopiaFisica` agora é forte (PK `id_copia`, tombo `UNIQUE`). `LataArmazenamento` é a única fraca: sem `id_lata`, PK `(id_copia, codigo_etiqueta)`. DER, esquema, regras (3, 4 e 7), SQL, README e slides ajustados. |
+| 3 | Item 6 usava `COUNT(l.id_lata)`. | Passou a `COUNT(*)`. |
+| 4 | PDF: esquema relacional começava no fim da página 2. | PDF refeito: regras na pág. 1, DER sozinho na pág. 2, esquema sozinho na pág. 3. |
+| 5 | Cardinalidades misturadas (`0..N`/`0..1` no autorrelacionamento). | Tudo em `1` / `N`; autorrelacionamento com os papéis "sequência" (N) e "anterior" (1). |
+| 6 | Comentários `[NOVO CHECK]`, `[NOVO UNIQUE]`, `[NOVA CHAVE PARCIAL]` e comentário errado de "entidade fraca" em `CopiaFisica`. | Removidos/corrigidos. |
+
+Script revalidado do zero em PostgreSQL 16, sem erro; os 12 resultados esperados continuam iguais. O trigger barra o teste de 44 dias e a PK da lata barra `(id_copia, codigo_etiqueta)` repetido.
+
+## Para a apresentação (perguntas prováveis)
+
+- **Por que `LataArmazenamento` é fraca?** Não existe sem a cópia e não tem identificador próprio: `codigo_etiqueta` só identifica a lata dentro de uma cópia (a mesma etiqueta pode repetir em cópias diferentes). A PK é composta `(id_copia, codigo_etiqueta)`.
+- **Por que `CopiaFisica` não é fraca?** Tem identificador próprio (número de tombo, único em todo o acervo), então é forte. `(id_filme, numero_rolo)` é só uma restrição `UNIQUE` adicional.
+- **Por que `IntervencaoRestauracao` tem `id_intervencao`?** No DER é um relacionamento ternário (cópia, restaurador, equipamento) com atributos. No esquema vira tabela, e o id próprio existe porque a mesma combinação pode se repetir em datas diferentes.
