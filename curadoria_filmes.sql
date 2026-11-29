@@ -1,4 +1,4 @@
-amar-- ====================================================
+-- ====================================================
 -- Projeto de Banco de Dados: Curadoria e Restauração de Filmes Analógicos
 -- Tema: Arquivologia Cinematográfica
 -- ====================================================
@@ -12,7 +12,7 @@ CREATE TABLE Filme (
     id_filme               SERIAL PRIMARY KEY,
     titulo_original        VARCHAR(200) NOT NULL,
     titulo_distribuicao    VARCHAR(200) NOT NULL,
-    ano_producao           INT NOT NULL CHECK (ano_producao >= 1890), -- [NOVO CHECK]
+    ano_producao           INT NOT NULL CHECK (ano_producao >= 1890),
     pais_origem            VARCHAR(100) NOT NULL,
     duracao_minutos        INT NOT NULL CHECK (duracao_minutos > 0),
     formato_original       VARCHAR(50) NOT NULL,
@@ -23,35 +23,36 @@ CREATE TABLE Filme (
 
 CREATE TABLE SalaClimatizada (
     id_sala                   SERIAL PRIMARY KEY,
-    codigo_sala               VARCHAR(20) NOT NULL UNIQUE, -- [NOVO UNIQUE]
+    codigo_sala               VARCHAR(20) NOT NULL UNIQUE,
     temperatura_alvo_celsius  NUMERIC(4,1) NOT NULL CHECK (temperatura_alvo_celsius BETWEEN 15 AND 25),
-    umidade_relativa_alvo     NUMERIC(4,1) NOT NULL CHECK (umidade_relativa_alvo BETWEEN 30 AND 60), -- [NOVO CHECK]
-    capacidade_maxima_latas   INT NOT NULL CHECK (capacidade_maxima_latas > 0) -- [NOVO CHECK]
+    umidade_relativa_alvo     NUMERIC(4,1) NOT NULL CHECK (umidade_relativa_alvo BETWEEN 30 AND 60),
+    capacidade_maxima_latas   INT NOT NULL CHECK (capacidade_maxima_latas > 0)
 );
 
--- Tabela CopiaFisica (entidade fraca, depende de Filme)
+-- Tabela CopiaFisica (entidade forte: PK própria id_copia; tombo único; cada cópia pertence a um filme)
 CREATE TABLE CopiaFisica (
     id_copia                SERIAL PRIMARY KEY,
     id_filme                INT NOT NULL,
     id_sala_atual           INT NOT NULL,
-    numero_registro_tombo   VARCHAR(30) NOT NULL UNIQUE, -- [NOVO UNIQUE]
+    numero_registro_tombo   VARCHAR(30) NOT NULL UNIQUE,
     numero_rolo             VARCHAR(30) NOT NULL,
     tipo_suporte            VARCHAR(30) NOT NULL,
-    estado_conservacao      VARCHAR(30) NOT NULL CHECK (estado_conservacao IN ('Bom','Regular','Ruim')), -- [NOVO CHECK]
-    metragem_atual          NUMERIC(6,2) NOT NULL CHECK (metragem_atual > 0), -- [NOVO CHECK]
+    estado_conservacao      VARCHAR(30) NOT NULL CHECK (estado_conservacao IN ('Bom','Regular','Ruim')),
+    metragem_atual          NUMERIC(6,2) NOT NULL CHECK (metragem_atual > 0),
     data_aquisicao          DATE NOT NULL,
-    CONSTRAINT uq_copia_rolo UNIQUE (id_filme, numero_rolo),   -- [NOVA CHAVE PARCIAL]
+    CONSTRAINT uq_copia_rolo UNIQUE (id_filme, numero_rolo),
     CONSTRAINT fk_copia_filme FOREIGN KEY (id_filme) REFERENCES Filme(id_filme),
     CONSTRAINT fk_copia_sala  FOREIGN KEY (id_sala_atual) REFERENCES SalaClimatizada(id_sala)
 );
 
+-- Tabela LataArmazenamento (entidade fraca, depende de CopiaFisica)
+-- Sem chave própria: identificada por (id_copia, codigo_etiqueta); codigo_etiqueta é a chave parcial
 CREATE TABLE LataArmazenamento (
-    id_lata                 SERIAL PRIMARY KEY,
     id_copia                INT NOT NULL,
     codigo_etiqueta         VARCHAR(30) NOT NULL,
     material_lata           VARCHAR(30) NOT NULL,
     possui_respiro          BOOLEAN NOT NULL,
-    CONSTRAINT uq_lata_etiqueta UNIQUE (id_copia, codigo_etiqueta),  -- [NOVA CHAVE PARCIAL]
+    PRIMARY KEY (id_copia, codigo_etiqueta),
     CONSTRAINT fk_lata_copia FOREIGN KEY (id_copia) REFERENCES CopiaFisica(id_copia)
 );
 
@@ -60,15 +61,15 @@ CREATE TABLE Restaurador (
     id_restaurador          SERIAL PRIMARY KEY,
     nome_completo           VARCHAR(150) NOT NULL,
     especialidade           VARCHAR(100) NOT NULL,
-    registro_profissional   VARCHAR(50) NOT NULL UNIQUE, -- [NOVO UNIQUE]
+    registro_profissional   VARCHAR(50) NOT NULL UNIQUE,
     email_contato           VARCHAR(150) NOT NULL
 );
 
 CREATE TABLE EquipamentoLaboratorio (
     id_equipamento          SERIAL PRIMARY KEY,
     nome_equipamento        VARCHAR(150) NOT NULL,
-    numero_serie            VARCHAR(100) NOT NULL UNIQUE, -- [NOVO UNIQUE]
-    status_operacional      VARCHAR(30) NOT NULL CHECK (status_operacional IN ('Operacional','Manutenção')), -- [NOVO CHECK]
+    numero_serie            VARCHAR(100) NOT NULL UNIQUE,
+    status_operacional      VARCHAR(30) NOT NULL CHECK (status_operacional IN ('Operacional','Manutenção')),
     ultima_afericao         DATE NOT NULL
 );
 
@@ -82,7 +83,7 @@ CREATE TABLE IntervencaoRestauracao (
     tipo_procedimento       VARCHAR(100) NOT NULL,
     produtos_utilizados     TEXT,
     observacoes_tecnicas    TEXT,
-    CONSTRAINT ck_interv_datas CHECK (data_fim IS NULL OR data_fim >= data_inicio), -- [NOVO CHECK]
+    CONSTRAINT ck_interv_datas CHECK (data_fim IS NULL OR data_fim >= data_inicio),
     CONSTRAINT fk_interv_copia FOREIGN KEY (id_copia) REFERENCES CopiaFisica(id_copia),
     CONSTRAINT fk_interv_restaurador FOREIGN KEY (id_restaurador) REFERENCES Restaurador(id_restaurador),
     CONSTRAINT fk_interv_equipamento FOREIGN KEY (id_equipamento) REFERENCES EquipamentoLaboratorio(id_equipamento)
@@ -91,7 +92,7 @@ CREATE TABLE IntervencaoRestauracao (
 CREATE TABLE RestauradorEquipamento (
     id_restaurador          INT NOT NULL,
     id_equipamento          INT NOT NULL,
-    uso_diario_horas        NUMERIC(4,2) NOT NULL CHECK (uso_diario_horas > 0 AND uso_diario_horas <= 24), -- [NOVO CHECK]
+    uso_diario_horas        NUMERIC(4,2) NOT NULL CHECK (uso_diario_horas > 0 AND uso_diario_horas <= 24),
     PRIMARY KEY (id_restaurador, id_equipamento),
     CONSTRAINT fk_re_restaurador FOREIGN KEY (id_restaurador) REFERENCES Restaurador(id_restaurador),
     CONSTRAINT fk_re_equipamento FOREIGN KEY (id_equipamento) REFERENCES EquipamentoLaboratorio(id_equipamento)
@@ -136,7 +137,7 @@ INSERT INTO CopiaFisica (id_filme, id_sala_atual, numero_registro_tombo, numero_
 (8,8,'T-008','R-008','35mm','Regular',260.00,'2016-06-30'),
 (1,1,'T-009','R-009','35mm','Regular',150.00,'2019-03-14'); -- 2º rolo do filme 1, ainda sem intervenção
 
--- Latas de armazenamento (entidade fraca)
+-- Latas de armazenamento (entidade fraca de CopiaFisica)
 INSERT INTO LataArmazenamento (id_copia, codigo_etiqueta, material_lata, possui_respiro) VALUES
 (1,'L-001','Alumínio',TRUE),
 (2,'L-002','Aço',FALSE),
@@ -245,11 +246,11 @@ ORDER BY f.id_filme;
 
 -- Item 6 (HAVING)
 -- Pergunta: Quais salas armazenam mais de 1 lata?
-SELECT s.id_sala, s.codigo_sala, COUNT(l.id_lata) AS total_latas
+SELECT s.id_sala, s.codigo_sala, COUNT(*) AS total_latas
 FROM SalaClimatizada s JOIN CopiaFisica c ON s.id_sala = c.id_sala_atual
 JOIN LataArmazenamento l ON c.id_copia = l.id_copia
 GROUP BY s.id_sala, s.codigo_sala
-HAVING COUNT(l.id_lata) > 1
+HAVING COUNT(*) > 1
 ORDER BY s.id_sala;
 -- Resultado esperado: SC-01 com 4 latas e SC-03 com 2 latas
 
@@ -339,5 +340,5 @@ FOR EACH ROW EXECUTE FUNCTION fn_verifica_duracao_intervencao();
 -- Resultado esperado: ERRO "Intervenção excede 30 dias – operação bloqueada"
 
 -- ====================================================
--- FIM DO SCRIPT                                                                                        
+-- FIM DO SCRIPT
 -- ====================================================
