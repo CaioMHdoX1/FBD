@@ -276,7 +276,7 @@ WHERE EXISTS (
           WHERE i2.data_fim IS NOT NULL)
 )
 ORDER BY c.id_copia;
--- Resultado esperado: cópias 1 (T-001, 5 dias) e 3 (T-003, 8 dias); a média é 4,5 dias
+-- Resultado esperado: cópias 1 (T-001, 5 dias) e 3 (T-003, 8 dias); a média é 4 dias (32 dias ÷ 8 intervenções)
 
 -- Item 9 (INNER JOIN com três ou mais tabelas)
 -- Pergunta: Para cada intervenção, qual o filme, quem restaurou e qual equipamento foi usado?
