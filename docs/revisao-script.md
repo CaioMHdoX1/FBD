@@ -14,7 +14,7 @@ Validado rodando o script num banco PostgreSQL vazio.
 | 5 | Item 5: comentário dizia 8 linhas (são 9) e faltava `ORDER BY`. | Corrigido. |
 | 6 | Item 6: resultado "(possível) ... etc.". | Resultado real. |
 | 7 | Item 7 retornava vazio (ruim para explicar). | A nova cópia 9 não tem intervenção → retorna T-009. |
-| 8 | Item 8: comentário vago. | Resultado real com a média (4,5 dias). |
+| 8 | Item 8: comentário vago. | Resultado real com a média (4 dias). |
 | 9 | Item 9: resultado só "8 linhas". | Listadas as 8 linhas. |
 | 10 | Item 10: comentário dizia "nenhum", mas retorna o filme 9. | Corrigido. |
 | 11 | Item 11: consulta da view duplicada. | Removida a duplicata. |
